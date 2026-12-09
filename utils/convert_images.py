@@ -169,7 +169,9 @@ def convert_images(input_dir, output_dir, fmt, force=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Make resized, metadata-free web/email copies of new or changed images.")
+    parser = argparse.ArgumentParser(
+        description="Make resized, metadata-free web/email copies of new or changed images."
+    )
     parser.add_argument("--force", action="store_true", help="reconvert every image, even if its copy is up to date")
     args = parser.parse_args()
 

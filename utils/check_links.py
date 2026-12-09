@@ -37,17 +37,51 @@ ALWAYS_SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", ".idea", 
 IGNORE_PREFIXES = ("mailto:", "tel:", "sms:", "javascript:", "data:", "blob:", "about:")
 IGNORE_EXACT = {"#", "#top", "#0"}  # common "go nowhere / back to top" links
 # Things that look like links in JS strings: a path with a known file extension
-ASSET_EXTS = ("html", "htm", "css", "js", "mjs", "json", "png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "ico",
-              "pdf", "ics", "woff", "woff2", "ttf", "otf", "eot", "mp4", "webm", "mp3", "txt", "xml", "webmanifest")
+ASSET_EXTS = (
+    "html",
+    "htm",
+    "css",
+    "js",
+    "mjs",
+    "json",
+    "png",
+    "jpg",
+    "jpeg",
+    "gif",
+    "webp",
+    "svg",
+    "avif",
+    "ico",
+    "pdf",
+    "ics",
+    "woff",
+    "woff2",
+    "ttf",
+    "otf",
+    "eot",
+    "mp4",
+    "webm",
+    "mp3",
+    "txt",
+    "xml",
+    "webmanifest",
+)
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 
-ATTR_LINK = re.compile(r"""\b(src|href|poster|data-src|action|content|srcset|data-srcset)\s*=\s*(["'])(.*?)\2""", re.I | re.S)
+ATTR_LINK = re.compile(
+    r"""\b(src|href|poster|data-src|action|content|srcset|data-srcset)\s*=\s*(["'])(.*?)\2""", re.I | re.S
+)
 CSS_URL = re.compile(r"""url\(\s*(["']?)([^"')]+)\1\s*\)|@import\s+(["'])([^"']+)\3""", re.I)
 MD_LINK = re.compile(r"""!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)""")
 JSON_LINK = re.compile(r'''"(?:src|href|url|start_url|icon)"\s*:\s*"([^"]+)"''', re.I)
-JS_STRING = re.compile(r"""(["'`])((?:https?://|\.{0,2}/)?[\w@./%+-]+\.(?:""" + "|".join(ASSET_EXTS) + r"""))(?:[?#][^"'`]*)?\1""", re.I)
+JS_STRING = re.compile(
+    r"""(["'`])((?:https?://|\.{0,2}/)?[\w@./%+-]+\.(?:""" + "|".join(ASSET_EXTS) + r"""))(?:[?#][^"'`]*)?\1""", re.I
+)
 ID_ATTR = re.compile(r"""\b(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
 COMMENT = {"html": re.compile(r"<!--.*?-->", re.S), "css": re.compile(r"/\*.*?\*/", re.S)}
+# <link rel="preconnect"> and rel="dns-prefetch" point at a server to warm up a connection, not at a page,
+# so their bare domains (like https://fonts.gstatic.com) aren't meant to load and shouldn't be checked
+PRECONNECT = re.compile(r"""<link\b[^>]*\brel\s*=\s*["']?(?:preconnect|dns-prefetch)\b[^>]*>""", re.I | re.S)
 
 
 class Checker:
@@ -86,12 +120,14 @@ class Checker:
         for p in parts:
             names = self.listdir(cur)
             if p in names:
-                cur = os.path.join(cur, p); actual.append(p)
+                cur = os.path.join(cur, p)
+                actual.append(p)
                 continue
             match = next((n for n in names if n.lower() == p.lower()), None)
             if match is None:
                 return "missing", None
-            case_issue, cur = True, os.path.join(cur, match); actual.append(match)
+            case_issue, cur = True, os.path.join(cur, match)
+            actual.append(match)
         return ("case" if case_issue else "ok"), "/".join(actual)
 
     def ids_in(self, rel_path):
@@ -118,6 +154,7 @@ class Checker:
         ext = os.path.splitext(path)[1].lower()
         if ext in (".html", ".htm", ".mjml", ".md", ".xml"):
             text = COMMENT["html"].sub(lambda m: " " * len(m.group(0)), text)
+            text = PRECONNECT.sub(lambda m: " " * len(m.group(0)), text)
         if ext in (".css", ".js", ".mjs"):
             text = COMMENT["css"].sub(lambda m: " " * len(m.group(0)), text)
         if ext == ".md":  # examples inside ```code blocks``` and `inline code` aren't real links
@@ -153,7 +190,12 @@ class Checker:
     def resolve(self, src_rel, link):
         """Returns ('skip'|'external'|'local', target_rel_or_url, fragment)."""
         link = link.strip()
-        if not link or link in IGNORE_EXACT or link.lower().startswith(IGNORE_PREFIXES) or re.search(r"\{\{|\{%|\$\{|<%", link):
+        if (
+            not link
+            or link in IGNORE_EXACT
+            or link.lower().startswith(IGNORE_PREFIXES)
+            or re.search(r"\{\{|\{%|\$\{|<%", link)
+        ):
             return "skip", None, None
         url, frag = urldefrag(link)
         parsed = urlparse(url)
@@ -192,7 +234,7 @@ class Checker:
                 if self.unpublished(variant) and not self.unpublished(src_rel):
                     return "points into a folder the host won't publish (starts with _): " + variant
                 if frag and variant.endswith((".html", ".htm")) and frag not in self.ids_in(variant):
-                    return f"no element with id=\"{frag}\" in {variant}"
+                    return f'no element with id="{frag}" in {variant}'
                 return None
         if len(candidates) > 1:
             return f"missing file: tried {candidates[0]} (next to the script) and {candidates[1]} (site root)"
@@ -277,7 +319,9 @@ class Checker:
             for url, status in sorted(blocked.items()):
                 print(f"  {url}  [{status}]\n      used in: {where(url)}")
 
-        ext = f"{len(self.external)} external links " + ("checked" if checked_external else "not checked (use --external)")
+        ext = f"{len(self.external)} external links " + (
+            "checked" if checked_external else "not checked (use --external)"
+        )
         print(f"\nChecked {self.checked} local links and {ext}.")
         print(f"Problems: {local} local, {len(broken)} external failed, {len(blocked)} external to check by hand.")
         return local + len(broken)
@@ -297,8 +341,11 @@ def main():
     p.add_argument("--site", help="the site's domain, e.g. example.org (default: read from CNAME)")
     p.add_argument("--external", action="store_true", help="also check links to other websites (slower)")
     p.add_argument("--skip", action="append", default=[], help="folder name to skip (repeatable)")
-    p.add_argument("--include-unpublished", action="store_true",
-                   help="also scan files in '_' folders that GitHub Pages doesn't publish")
+    p.add_argument(
+        "--include-unpublished",
+        action="store_true",
+        help="also scan files in '_' folders that GitHub Pages doesn't publish",
+    )
     args = p.parse_args()
 
     site = (args.site or site_from_cname(args.root) or "").lower().removeprefix("https://").removeprefix("http://")

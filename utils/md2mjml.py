@@ -1,12 +1,13 @@
 import argparse
-from pathlib import Path
 import html
 import re
 import shutil
 import subprocess
-from ftfy import fix_text
+from pathlib import Path
+
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
+from ftfy import fix_text
 from PIL import Image
 
 # Based on this script's location (utils/), so it works no matter which folder you run it from
@@ -147,7 +148,7 @@ def resolve_and_validate_image(src: str) -> tuple[str, str]:
     local_path = LOCAL_IMAGE_DIR / filename
 
     if not local_path.exists():
-        raise FileNotFoundError(f"Image not found: {filename}\n" f"Expected at: {local_path}\n" f"Original src: {src}")
+        raise FileNotFoundError(f"Image not found: {filename}\nExpected at: {local_path}\nOriginal src: {src}")
 
     return BASE_IMAGE_URL + filename, filename
 
@@ -343,15 +344,7 @@ def render_list_block(node: Tag) -> str:
 
 def render_blockquote_block(node: Tag) -> str:
     content = "".join(render_inline_html(child) for child in node.children).strip()
-    block = (
-        '<div style="'
-        "border-left:4px solid #148378; "
-        "padding-left:12px; "
-        "color:#dae0e5;"
-        '">'
-        f"{content}"
-        "</div>"
-    )
+    block = f'<div style="border-left:4px solid #148378; padding-left:12px; color:#dae0e5;">{content}</div>'
     return mj_text_block(block)
 
 
@@ -361,9 +354,7 @@ def render_heading_block(node: Tag) -> str:
 
     return mj_text_block(
         content,
-        extra_attrs=(
-            f'font-size="{HEADING_SIZES[name]}" ' 'font-weight="700" ' 'line-height="1.2" ' 'padding-bottom="10px"'
-        ),
+        extra_attrs=(f'font-size="{HEADING_SIZES[name]}" font-weight="700" line-height="1.2" padding-bottom="10px"'),
     )
 
 
@@ -485,8 +476,10 @@ def create_mjml(month_slug: str) -> Path:
     # are .jpg/.png (made by utils/convert_images.py). Warn, but still build.
     webp_images = re.findall(r"!\[[^\]]*\]\(([^)\s]+\.webp)\)", re.sub(r"<!--.*?-->", "", markdown, flags=re.S))
     if webp_images:
-        print(f"  WARNING {month_slug}.md uses .webp images that won't show in classic Outlook; "
-              f"use the .jpg/.png copies instead: {', '.join(Path(p).name for p in webp_images)}")
+        print(
+            f"  WARNING {month_slug}.md uses .webp images that won't show in classic Outlook; "
+            f"use the .jpg/.png copies instead: {', '.join(Path(p).name for p in webp_images)}"
+        )
 
     newsletter_title, sections = parse_markdown(markdown)
 

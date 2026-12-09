@@ -21,7 +21,6 @@ import argparse
 import os
 import re
 import subprocess
-import sys
 from urllib.parse import quote
 
 # This script lives in utils/; everything is relative to the repo root
@@ -175,6 +174,7 @@ def update_links(renames, dry_run):
         changes = []
         new_text = text
         for pattern, new in patterns:
+
             def repl(m, new=new):
                 changes.append((m.group(0), m.group(1) + new))
                 return m.group(1) + new
@@ -195,7 +195,9 @@ def update_links(renames, dry_run):
 
 def report_broken_links():
     """Links into photos/ or media/ that don't match any file on disk (exact case, like GitHub Pages)."""
-    on_disk = {f: set(os.listdir(os.path.join(ROOT_DIR, f))) for f in FOLDERS if os.path.isdir(os.path.join(ROOT_DIR, f))}
+    on_disk = {
+        f: set(os.listdir(os.path.join(ROOT_DIR, f))) for f in FOLDERS if os.path.isdir(os.path.join(ROOT_DIR, f))
+    }
     pattern = re.compile(r"(?<![\w-])(" + "|".join(FOLDERS) + r")/([^\"'()<>?#\n]+?\.\w{2,12})(?![\w.])")
     broken = []
     for path in iter_text_files(ROOT_DIR, SKIP_DIRS):

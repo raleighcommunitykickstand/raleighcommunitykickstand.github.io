@@ -223,7 +223,7 @@ class PdfFile:
     def obj(self, num):
         """Returns (dict_or_value, stream_bytes_or_None)."""
         pos = self.offsets[num]
-        start = self.data.index(b"<<", pos) if self.data[pos:pos + 20].lstrip().startswith(b"<<") else None
+        start = self.data.index(b"<<", pos) if self.data[pos : pos + 20].lstrip().startswith(b"<<") else None
         if start is None:
             it = tokens(self.data, pos)
             return parse_value(it), None
@@ -235,7 +235,11 @@ class PdfFile:
             length = d.get("Length")
             if isinstance(length, Ref):
                 length = self.obj(length.num)[0]
-            raw = self.data[s0 : s0 + int(length)] if isinstance(length, float) else self.data[s0 : self.data.find(b"endstream", s0)]
+            raw = (
+                self.data[s0 : s0 + int(length)]
+                if isinstance(length, float)
+                else self.data[s0 : self.data.find(b"endstream", s0)]
+            )
             if "FlateDecode" in str(d.get("Filter", "")):
                 raw = zlib.decompress(raw)
             return d, raw
@@ -302,7 +306,11 @@ class Font:
         self.cmaps = {(t.platformID, t.platEncID): t.cmap for t in self.tt["cmap"].tables}
 
     def glyph_name(self, code):
-        for key, lookup in (((3, 0), 0xF000 + code), ((1, 0), code), ((3, 1), ord(bytes([code]).decode("cp1252", "replace")))):
+        for key, lookup in (
+            ((3, 0), 0xF000 + code),
+            ((1, 0), code),
+            ((3, 1), ord(bytes([code]).decode("cp1252", "replace"))),
+        ):
             name = self.cmaps.get(key, {}).get(lookup)
             if name:
                 return name
@@ -342,14 +350,24 @@ def ai_to_svg(path):
     def emit(fill, stroke, evenodd=False):
         if path:
             scale = (abs(gs["ctm"][0] * gs["ctm"][3] - gs["ctm"][1] * gs["ctm"][2])) ** 0.5
-            shapes.append((" ".join(path), to_hex(gs["fill"]) if fill else None, to_hex(gs["stroke"]) if stroke else None, gs["lw"] * scale, evenodd))
+            shapes.append(
+                (
+                    " ".join(path),
+                    to_hex(gs["fill"]) if fill else None,
+                    to_hex(gs["stroke"]) if stroke else None,
+                    gs["lw"] * scale,
+                    evenodd,
+                )
+            )
 
     def show(s):
         font = text["font"]
         if font is None:
             return
         for code in s:
-            trm = mat_mul(mat_mul([text["size"] * text["th"], 0, 0, text["size"], 0, text["rise"]], text["tm"]), gs["ctm"])
+            trm = mat_mul(
+                mat_mul([text["size"] * text["th"], 0, 0, text["size"], 0, text["rise"]], text["tm"]), gs["ctm"]
+            )
             name = font.glyph_name(code)
             if name and name in font.glyphs:
                 pen = SVGPathPen(font.glyphs)
@@ -608,9 +626,23 @@ def knock_out(root, order):
         key = tuple(id(x) for x, _ in later)
         if key not in masks:
             mid = f"knockout{len(masks)}"
-            mask = ET.SubElement(defs, f"{{{SVG_NS}}}mask", {"id": mid, "maskUnits": "userSpaceOnUse",
-                                                            "x": "-100000", "y": "-100000", "width": "200000", "height": "200000"})
-            ET.SubElement(mask, f"{{{SVG_NS}}}rect", {"x": "-100000", "y": "-100000", "width": "200000", "height": "200000", "fill": "#fff"})
+            mask = ET.SubElement(
+                defs,
+                f"{{{SVG_NS}}}mask",
+                {
+                    "id": mid,
+                    "maskUnits": "userSpaceOnUse",
+                    "x": "-100000",
+                    "y": "-100000",
+                    "width": "200000",
+                    "height": "200000",
+                },
+            )
+            ET.SubElement(
+                mask,
+                f"{{{SVG_NS}}}rect",
+                {"x": "-100000", "y": "-100000", "width": "200000", "height": "200000", "fill": "#fff"},
+            )
             dark_chain = chain(el)
             for lel, lk in later:
                 copy = ET.fromstring(ET.tostring(lel))
@@ -620,7 +652,7 @@ def knock_out(root, order):
                 copy.attrib.pop("class", None)
                 copy.attrib.pop("id", None)
                 light_chain = chain(lel)
-                extra = light_chain[len(dark_chain):] if light_chain[: len(dark_chain)] == dark_chain else light_chain
+                extra = light_chain[len(dark_chain) :] if light_chain[: len(dark_chain)] == dark_chain else light_chain
                 holder = mask
                 for t in extra:
                     holder = ET.SubElement(holder, f"{{{SVG_NS}}}g", {"transform": t})
@@ -647,8 +679,22 @@ def render_png(svg_path, png_path, viewbox_width):
     # -strip and the exclude-chunk define keep ImageMagick from writing any metadata
     # (software name, creation dates, etc.): the PNG holds only pixels.
     subprocess.run(
-        ["magick", "-background", "none", "-density", str(density), svg_path, "-resize", f"{PNG_WIDTH}x",
-         "-strip", "-define", "png:exclude-chunk=all", "-define", "png:include-chunk=tRNS,gAMA", png_path],
+        [
+            "magick",
+            "-background",
+            "none",
+            "-density",
+            str(density),
+            svg_path,
+            "-resize",
+            f"{PNG_WIDTH}x",
+            "-strip",
+            "-define",
+            "png:exclude-chunk=all",
+            "-define",
+            "png:include-chunk=tRNS,gAMA",
+            png_path,
+        ],
         check=True,
         capture_output=True,
     )
@@ -667,27 +713,42 @@ def svg_path_to_pdf(d):
     num = lambda: float(toks[i])
     while i < len(toks):
         if toks[i].isalpha():
-            cmd = toks[i]; i += 1
+            cmd = toks[i]
+            i += 1
             if cmd in "Zz":
-                out.append("h"); cx, cy = sx, sy
+                out.append("h")
+                cx, cy = sx, sy
                 continue
         if cmd == "M":
-            cx, cy = float(toks[i]), float(toks[i + 1]); sx, sy = cx, cy; i += 2
-            out.append(f"{cx:.3f} {cy:.3f} m"); cmd = "L"  # extra pairs after M are line-tos
+            cx, cy = float(toks[i]), float(toks[i + 1])
+            sx, sy = cx, cy
+            i += 2
+            out.append(f"{cx:.3f} {cy:.3f} m")
+            cmd = "L"  # extra pairs after M are line-tos
         elif cmd == "L":
-            cx, cy = float(toks[i]), float(toks[i + 1]); i += 2; out.append(f"{cx:.3f} {cy:.3f} l")
+            cx, cy = float(toks[i]), float(toks[i + 1])
+            i += 2
+            out.append(f"{cx:.3f} {cy:.3f} l")
         elif cmd == "H":
-            cx = num(); i += 1; out.append(f"{cx:.3f} {cy:.3f} l")
+            cx = num()
+            i += 1
+            out.append(f"{cx:.3f} {cy:.3f} l")
         elif cmd == "V":
-            cy = num(); i += 1; out.append(f"{cx:.3f} {cy:.3f} l")
+            cy = num()
+            i += 1
+            out.append(f"{cx:.3f} {cy:.3f} l")
         elif cmd == "C":
-            p = [float(t) for t in toks[i:i + 6]]; i += 6
-            out.append("{:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} c".format(*p)); cx, cy = p[4], p[5]
+            p = [float(t) for t in toks[i : i + 6]]
+            i += 6
+            out.append("{:.3f} {:.3f} {:.3f} {:.3f} {:.3f} {:.3f} c".format(*p))
+            cx, cy = p[4], p[5]
         elif cmd == "Q":  # TrueType glyph curves: convert quadratic to cubic
-            qx, qy, x, y = (float(t) for t in toks[i:i + 4]); i += 4
+            qx, qy, x, y = (float(t) for t in toks[i : i + 4])
+            i += 4
             c1 = (cx + 2 / 3 * (qx - cx), cy + 2 / 3 * (qy - cy))
             c2 = (x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y))
-            out.append(f"{c1[0]:.3f} {c1[1]:.3f} {c2[0]:.3f} {c2[1]:.3f} {x:.3f} {y:.3f} c"); cx, cy = x, y
+            out.append(f"{c1[0]:.3f} {c1[1]:.3f} {c2[0]:.3f} {c2[1]:.3f} {x:.3f} {y:.3f} c")
+            cx, cy = x, y
         else:
             raise ValueError(f"unsupported path command {cmd!r}")
     return " ".join(out)
@@ -701,7 +762,7 @@ def svg_to_outlined_pdf(svg_text):
     root = ET.fromstring(svg_text)
     vx, vy, w, h = (float(v) for v in re.split(r"[ ,]+", root.get("viewBox").strip()))
     ops = [f"1 0 0 -1 {-vx:.3f} {h + vy:.3f} cm"]  # SVG is y-down, PDF is y-up
-    rgb = lambda hx: " ".join(f"{int(hx[k:k + 2], 16) / 255:.4f}" for k in (1, 3, 5))
+    rgb = lambda hx: " ".join(f"{int(hx[k : k + 2], 16) / 255:.4f}" for k in (1, 3, 5))
     for el in root.iter(f"{{{SVG_NS}}}path"):
         fill, stroke = el.get("fill", "#000000"), el.get("stroke", "none")
         has_fill, has_stroke = fill != "none", stroke != "none"
