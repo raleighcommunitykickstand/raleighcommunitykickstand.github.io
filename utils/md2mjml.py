@@ -461,7 +461,16 @@ def compile_mjml_to_html(mjml_path: Path):
     cmd = f'npx mjml "{mjml_path.as_posix()}" -o "{html_path.as_posix()}"'
     # Run from the repo root so npx finds the mjml in node_modules there
     subprocess.run(cmd, shell=True, check=True, cwd=ROOT_DIR)
+    add_noindex(html_path)
     print(f"Compiled {html_path}")
+
+
+def add_noindex(html_path: Path):
+    # The web copy stays public (emails link to it) but stays out of search results
+    html = html_path.read_text(encoding="utf-8")
+    if 'name="robots"' not in html:
+        html = html.replace("<head>", '<head>\n  <meta name="robots" content="noindex">', 1)
+        html_path.write_text(html, encoding="utf-8")
 
 
 def create_mjml(month_slug: str) -> Path:

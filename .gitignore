@@ -1,6 +1,7 @@
 /_media/photos/
 /_media/newsletter-images/
 /_depr/
+/_templates/
 
 .vscode/*
 !.vscode/settings.json

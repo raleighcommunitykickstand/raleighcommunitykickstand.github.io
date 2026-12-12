@@ -1,0 +1,7 @@
+User-agent: *
+# Newsletter source files. The newsletter .html pages are NOT blocked here on
+# purpose: they carry a noindex tag, and crawlers have to load a page to see it.
+Disallow: /newsletter/*.md$
+Disallow: /newsletter/*.mjml$
+
+Sitemap: https://raleighcommunitykickstand.org/sitemap.xml
