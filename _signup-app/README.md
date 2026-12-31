@@ -1,52 +1,47 @@
 # Volunteer Sign-Up
 
-A free sign-up page that runs on a Google Sheet. Organizers type events into the sheet. Volunteers open a link, pick a role and add their name.
+A free sign-up page that runs off a Google Sheet. We put our events in the sheet, and volunteers open a link, tap an event, pick a role, and add their name. They don't need an account, and there are no ads.
 
-## How it fits together
+## How it works
 
-1. Events, templates, settings and sign-ups all live in the **Google Sheet**.
-2. **Code.gs** reads the sheet and saves sign-ups to it.
-3. **Index.html**, **Style.html** and **Script.html** together make the page volunteers see.
+Everything lives in the Google Sheet: the events, templates, settings, and who signed up. The code is attached to the sheet too, under Extensions > Apps Script. There are four files:
 
-| File          | What it does                                   |
-| ------------- | ---------------------------------------------- |
-| `Code.gs`     | Reads the sheet, saves sign-ups, adds the menu |
-| `Index.html`  | The bare page. Brings in the two files below   |
-| `Style.html`  | How it looks: colors, fonts, spacing (CSS)     |
-| `Script.html` | What it shows and does (JavaScript)            |
+- `Code.gs` reads the sheet and saves sign-ups to it.
+- `Index.html` is the bare page. It pulls in the next two.
+- `Style.html` is how the page looks (CSS).
+- `Script.html` is what the page shows and does (JavaScript).
 
-Style and Script end in `.html` because Apps Script does not allow `.css` or `.js` files.
+Style and Script end in `.html` because Apps Script won't take `.css` or `.js` files.
 
-## Where to change things
+## Making changes
 
-| To change                                 | Go to                   |
-| ----------------------------------------- | ----------------------- |
-| Events, roles, dates                      | Sheet, **Events** tab   |
-| Page title, welcome message, logo, colors | Sheet, **Settings** tab |
-| Fonts, spacing, the red and teal          | `Style.html`            |
-| Labels, buttons, the sign-up form         | `Script.html`           |
-| What gets read from the sheet or saved    | `Code.gs`               |
+You can change the events, roles, page title, logo, colors, and contact email right in the sheet. The Start Here tab explains how. Refresh the page and you'll see them.
 
-Changes in the sheet show up when the page is refreshed. Changes to the code have to be published.
+For anything else, like the fonts or the words on the buttons, you have to change the code. **This folder is just a copy, so editing these files won't change the page.** Here's how to do it:
 
-## Changing the code
+1. In the sheet, go to Extensions > Apps Script, make your change, and save.
+2. Try it out before anyone else sees it. Go to Deploy > Test deployments and open the link. It uses the real sheet, so delete your test sign-ups when you're done.
+3. When it looks good, publish it. Go to Deploy > Manage deployments, click the pencil icon, change Version to New version, and click Deploy. The link stays the same.
+4. Copy the file you changed back into this folder so they match.
 
-The live code is in the Google Sheet. **This folder is only a copy, so editing it does not change the page.**
+If you break something, do step 3 again but pick the last version that worked.
 
-1. In the sheet, open **Extensions > Apps Script**, make the change and save.
-2. Try it: **Deploy > Test deployments**, and open the link.
-3. Publish it: **Deploy > Manage deployments > pencil > Version: New version > Deploy**. The link stays the same.
-4. Copy the changed file back into this folder.
+## When someone can't make it
 
-## The web address
+People can take themselves off. They go to "See or change your sign-ups" at the top of the page and type in the email they signed up with. Their row stays in the sheet, but it's marked Cancelled.
 
-raleighcommunitykickstand.org/sign-up sends people to the page. That comes from `sign-up.html` at the top level of this repo. If the page ever gets a new link, replace it in both places in that file.
+That only works if they gave us an email, so it's best to leave "Ask for email" in Settings on Required. If it's Optional and they skipped it, or if it's Off, the page tells them to contact us instead.
 
-## Using it for another group
+## Emails are private
 
-1. [Make a copy of the template](https://docs.google.com/spreadsheets/d/1zFt9tclFPPuezfCkEeTz8XBeA7VGshqIvO2q_oPOdhE/copy). The code comes with it.
-2. Follow "Setting it up for a new group" in its **Start Here** tab.
+Names show up on the page, but emails never do. They're only in the sheet, so only share the sheet with organizers.
 
-## Privacy
+An email isn't a password though. If you know someone's email, you could look up their sign-ups and cancel them. If that ever happens, change their Status in the Sign-ups tab back to Coming.
 
-Volunteers' names show on the page. Their emails never do. Those stay in the sheet, so share the sheet only with organizers.
+## The link
+
+raleighcommunitykickstand.org/sign-up sends people to the page. That's `sign-up.html` in the main folder of this repo. If the page ever gets a new link, change it in that file. It's in there twice.
+
+## Using it for your own group
+
+[Make a copy of the template](https://docs.google.com/spreadsheets/d/1zFt9tclFPPuezfCkEeTz8XBeA7VGshqIvO2q_oPOdhE/copy) and follow the setup steps in its Start Here tab. The code comes with it.

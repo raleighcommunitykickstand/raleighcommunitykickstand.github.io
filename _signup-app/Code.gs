@@ -1,27 +1,29 @@
 /**
- * VOLUNTEER SIGN-UP: THE SPREADSHEET SIDE
+ * VOLUNTEER SIGN-UP: THE SHEET SIDE
  *
- * This file reads the spreadsheet and saves sign-ups.
+ * This file reads the Google Sheet and saves sign-ups to it.
  *
- * The other files are the page people see:
+ * The other three files make the page that volunteers see:
  *   Index.html    the bare page
  *   Style.html    how it looks
  *   Script.html   what it shows and does
  *
- * When the page opens, Script.html calls getPageData(). After that it calls signUp() or cancelSignUp().
+ * Script.html calls getPageData() when the page opens. Then it calls signUp(),
+ * findSignUps(), or cancelSignUp(), depending on what the person does.
  *
- * To add a box to every event, change readEvents_() here and showEvent() in Script.html.
- * To add a column to every role, change readRole_() here and showRole() in Script.html.
+ * Want to add something to every event? Change readEvents_() here and showEvent() in Script.html.
+ * Want to add a column to every role? Change readRole_() here and showRole() in Script.html.
  *
- * After changing any file, publish it:
- * Deploy > Manage deployments > pencil > Version: New version > Deploy.
+ * Your changes won't show up on the page until you publish them:
+ * Deploy > Manage deployments > pencil icon > Version: New version > Deploy.
  *
- * A function name ending in _ is private: the web page cannot call it.
+ * If a function's name ends in _, volunteers' browsers can't call it. It only works from the code here.
  *
+ * The next line limits the script to this one sheet, so don't delete it.
  * @OnlyCurrentDoc
  */
 
-// The names of the tabs. If you rename a tab, change it here too.
+// The tab names. If you rename a tab in the sheet, change it here too.
 const SETTINGS_TAB = "Settings";
 const EVENTS_TAB = "Events";
 const SIGNUPS_TAB = "Sign-ups"; // columns: Event date, Event, Role, Name, Email, Signed up, Status
@@ -34,16 +36,16 @@ function doGet() {
   const page = HtmlService.createTemplateFromFile("Index").evaluate();
   page.setTitle(readSettings_()["page title"] || "Volunteer sign-up");
   page.addMetaTag("viewport", "width=device-width, initial-scale=1"); // fits phones
-  page.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // lets a website embed it
+  page.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // so you can embed it in a website
   return page;
 }
 
-/** Index.html uses this to bring in Style.html and Script.html. */
+/** Index.html uses this to pull in Style.html and Script.html. */
 function include_(fileName) {
   return HtmlService.createHtmlOutputFromFile(fileName).getContent();
 }
 
-/** Everything the page needs to draw itself. Emails are never included. */
+/** Gets everything the page needs: the settings, the events, and who signed up. Emails are left out on purpose. */
 function getPageData() {
   const settings = readSettings_();
   const daysToShow = Number(settings["days to show"]) || 60;
@@ -52,7 +54,7 @@ function getPageData() {
   const lastDay = new Date();
   lastDay.setDate(lastDay.getDate() + daysToShow);
 
-  // Days are written like 2027-01-09, so comparing them as text puts them in date order.
+  // Days look like 2027-01-09, so sorting them as text also puts them in date order.
   const events = readEvents_().filter(function (event) {
     return event.day >= toDay_(firstDay) && event.day <= toDay_(lastDay);
   });
@@ -60,7 +62,7 @@ function getPageData() {
     return a.day.localeCompare(b.day);
   });
 
-  // Put each volunteer's name on the role they signed up for.
+  // Add everyone's name to the role they signed up for.
   const signUps = readSignUps_();
   for (const event of events) {
     for (const role of event.roles) {
@@ -75,11 +77,11 @@ function getPageData() {
   return { settings: settings, events: events };
 }
 
-// ==================== SIGNING UP AND CANCELLING ====================
+// ==================== SIGNING UP, LOOKING UP, AND CANCELLING ====================
 
 /**
- * Saves one person. The page sends the event's day and name, the role, and what they typed.
- * Sends back either { error: 'message' } or { saved: 'their name' }, plus fresh page data.
+ * Signs someone up. The page sends over the event, the role, and what they typed in.
+ * Sends back { error: 'message' } or { saved: 'their name' }, plus the latest events for the page.
  */
 function signUp(day, eventName, roleName, typedName, typedEmail) {
   const name = cleanText_(typedName);
@@ -88,11 +90,11 @@ function signUp(day, eventName, roleName, typedName, typedEmail) {
 
   if (name === "") return { error: "Please type your name." };
   if (email === "" && emailIsRequired) return { error: "Please add your email." };
-  // The pattern below means: something@something.something, with no spaces
+  // This just checks that it looks like something@something.something with no spaces
   if (email !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    return { error: "That email does not look right. Please check it." };
+    return { error: "That email doesn't look right. Double-check it and try again." };
 
-  // Handle one person at a time, so two people cannot take the same last spot.
+  // Only do one sign-up at a time, so two people can't grab the same last spot.
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -108,47 +110,109 @@ function signUp(day, eventName, roleName, typedName, typedEmail) {
 
     if (!role) return { error: "The list just changed. Please try again.", page: page };
 
-    const maximum = role.hasMaximum ? role.maximum : 200; // 200 stops spam on roles with no maximum
+    const maximum = role.hasMaximum ? role.maximum : 200; // 200 is just there to stop spam
     if (role.people.length >= maximum) return { error: "Someone just took the last spot.", page: page };
 
     const namesTaken = role.people.map(function (person) {
       return person.toLowerCase();
     });
     if (namesTaken.includes(name.toLowerCase())) {
-      return { error: "That name is already on this role. Try adding another letter.", page: page };
+      return {
+        error: "Someone with that name already signed up for this role. Try adding another letter of your last name.",
+        page: page,
+      };
     }
 
     const eventDate = Utilities.parseDate(day, getTimeZone_(), "yyyy-MM-dd");
     getTab_(SIGNUPS_TAB).appendRow([eventDate, eventName, roleName, name, email, new Date(), "Coming"]);
-    SpreadsheetApp.flush(); // finish saving before reading the list again
+    SpreadsheetApp.flush(); // make sure it saved before reading the sheet again
     return { saved: name, page: getPageData() };
   } finally {
     lock.releaseLock();
   }
 }
 
-/** Marks one person Cancelled. The row stays in Sign-ups, so your history is complete. */
-function cancelSignUp(day, eventName, roleName, name) {
+/** Looks up someone's upcoming sign-ups by email. Sends back { error: 'message' } or { signUps: [...] }. */
+function findSignUps(typedEmail) {
+  const email = cleanText_(typedEmail);
+  if (email === "") return { error: "Please type your email." };
+
+  const page = getPageData();
+  const signUps = signUpsFor_(email, page.events);
+  if (signUps.length === 0) {
+    return {
+      error: "We couldn't find any upcoming sign-ups for that email. Double-check it or try another one.",
+      page: page,
+    };
+  }
+  return { signUps: signUps, page: page };
+}
+
+/**
+ * Takes someone off a role. The email has to match the one they signed up with.
+ * It marks their row Cancelled instead of deleting it, so you still have a record.
+ * Sends back { error: 'message' } or { saved: 'their name' }, plus the latest events and their other sign-ups.
+ */
+function cancelSignUp(day, eventName, roleName, name, typedEmail) {
+  const email = cleanText_(typedEmail);
+  if (email === "") return { error: "Please type your email." };
+
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    for (const person of readSignUps_()) {
-      if (person.day === day && person.event === eventName && person.role === roleName && person.name === name) {
-        getTab_(SIGNUPS_TAB).getRange(person.rowNumber, STATUS_COLUMN).setValue("Cancelled");
-      }
+    const match = readSignUps_().find(function (person) {
+      return (
+        person.day === day &&
+        person.event === eventName &&
+        person.role === roleName &&
+        person.name === name &&
+        isSameEmail_(person.email, email)
+      );
+    });
+    if (match) {
+      getTab_(SIGNUPS_TAB).getRange(match.rowNumber, STATUS_COLUMN).setValue("Cancelled");
+      SpreadsheetApp.flush(); // make sure it saved before reading the sheet again
     }
-    SpreadsheetApp.flush();
-    return { saved: name, page: getPageData() };
+
+    const page = getPageData();
+    const signUps = signUpsFor_(email, page.events);
+    if (!match) return { error: "You're already off the list for that one.", page: page, signUps: signUps };
+    return { saved: name, page: page, signUps: signUps };
   } finally {
     lock.releaseLock();
   }
 }
 
-// ==================== READING THE SPREADSHEET ====================
+/** Goes through these events and lists what this email is signed up for. */
+function signUpsFor_(email, events) {
+  const theirs = readSignUps_().filter(function (person) {
+    return isSameEmail_(person.email, email);
+  });
 
-/** The Settings tab as a list you can look things up in, like settings['page title']. */
+  const signUps = [];
+  for (const event of events) {
+    for (const person of theirs) {
+      if (person.day === event.day && person.event === event.name) {
+        signUps.push({
+          day: event.day,
+          date: event.date,
+          startTime: event.startTime,
+          endTime: event.endTime,
+          event: event.name,
+          role: person.role,
+          name: person.name,
+        });
+      }
+    }
+  }
+  return signUps;
+}
+
+// ==================== READING THE SHEET ====================
+
+/** Reads the Settings tab, so you can look things up like settings['page title']. */
 function readSettings_() {
-  const settings = { "ask for email": "Optional" }; // used if that row is missing
+  const settings = { "ask for email": "Required" }; // in case that row gets deleted
   const rows = getTab_(SETTINGS_TAB).getDataRange().getDisplayValues();
   for (const row of rows) {
     const label = row[0].trim().toLowerCase();
@@ -158,20 +222,20 @@ function readSettings_() {
 }
 
 /**
- * Reads the Events tab from top to bottom, going by the label in column A:
+ * Reads the Events tab from top to bottom, using the labels in column A:
  *   "Event name" starts a new event.
- *   "Date", "Location" and so on fill in that event.
- *   "Role" is the row of headings. Every row after it is one role.
- * Blank rows are skipped. Events without a name or a date are left out.
+ *   "Date", "Location", and so on fill in that event.
+ *   "Role" is the row of headings, and every row after that is a role.
+ * It skips blank rows and any event that doesn't have a name or a date.
  */
 function readEvents_() {
   const cells = getTab_(EVENTS_TAB).getDataRange();
-  const text = cells.getDisplayValues(); // what you see on screen
-  const values = cells.getValues(); // what is stored, which we need for real dates
+  const text = cells.getDisplayValues(); // what you see in the sheet
+  const values = cells.getValues(); // what Google actually stores, which we need for dates
 
   const events = [];
-  let event = null; // the event being read
-  let headings = null; // the headings in its "Role" row
+  let event = null; // the event we're on
+  let headings = null; // the headings from its "Role" row
 
   for (let i = 0; i < text.length; i++) {
     const rowNumber = i + 1;
@@ -197,7 +261,7 @@ function readEvents_() {
       continue;
     }
 
-    if (event === null) continue; // notes above the first event
+    if (event === null) continue; // skip any notes above the first event
     event.lastRow = rowNumber;
     if (label === "") continue; // blank row
 
@@ -231,7 +295,7 @@ function readEvents_() {
   });
 }
 
-/** Turns one row of the roles list into a role. Columns are found by the start of their heading. */
+/** Reads one role. It finds columns by their heading, so you can move them around, but Role has to stay first. */
 function readRole_(row, headings, startTime) {
   function read(heading) {
     for (let column = 0; column < headings.length; column++) {
@@ -247,35 +311,42 @@ function readRole_(row, headings, startTime) {
     skills: read("skills"),
     section: read("when"),
     isRequired: isRequired,
-    minimum: Number(read("minimum")) || (isRequired ? 1 : 0), // a required role needs at least 1
+    minimum: Number(read("minimum")) || (isRequired ? 1 : 0), // a required role always needs at least 1
     maximum: Number(read("maximum")) || 0,
     hasMaximum: read("maximum") !== "", // blank means no limit
     arriveAt: arrivalTime_(startTime, read("arrive")),
-    people: [], // filled in by getPageData()
+    people: [], // getPageData() fills this in
   };
 }
 
-/** Everyone in the Sign-ups tab who has not cancelled. */
+/** Gets everyone who's signed up and hasn't cancelled. This has emails in it, so never send it to the page. */
 function readSignUps_() {
   const rows = getTab_(SIGNUPS_TAB).getDataRange().getValues();
   const people = [];
   for (let i = 1; i < rows.length; i++) {
-    // starts at 1 to skip the headings
+    // start at 1 to skip the headings
     const [date, event, role, name, email, signedUp, status] = rows[i];
     if (!(date instanceof Date) || name === "" || status === "Cancelled") continue;
-    people.push({ rowNumber: i + 1, day: toDay_(date), event: String(event), role: String(role), name: String(name) });
+    people.push({
+      rowNumber: i + 1,
+      day: toDay_(date),
+      event: String(event),
+      role: String(role),
+      name: String(name),
+      email: String(email).trim(),
+    });
   }
   return people;
 }
 
-// ==================== THE MENU IN THE SPREADSHEET ====================
+// ==================== THE MENU IN THE SHEET ====================
 
-/** Google runs this when the spreadsheet opens. */
+/** Google runs this when someone opens the sheet. */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu("Volunteer page").addItem("Clear past events", "clearPastEvents").addToUi();
 }
 
-/** Asks first, then deletes the rows of events that are over. Sign-ups are not touched. */
+/** Deletes events that are over from the Events tab. It asks first, and it doesn't touch Sign-ups. */
 function clearPastEvents() {
   const ui = SpreadsheetApp.getUi();
   const today = toDay_(new Date());
@@ -300,7 +371,7 @@ function clearPastEvents() {
   );
   if (answer !== ui.Button.OK) return;
 
-  // Go from the bottom up, because deleting rows moves everything below them.
+  // Start from the bottom, since deleting rows moves everything below them up.
   pastEvents.reverse();
   for (const event of pastEvents) {
     const howMany = event.lastRow - event.firstRow + 1;
@@ -316,7 +387,7 @@ function getTab_(name) {
   return tab;
 }
 
-/** Set in the spreadsheet under File > Settings. */
+/** You can change this in the sheet under File > Settings. */
 function getTimeZone_() {
   return SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
 }
@@ -325,30 +396,34 @@ function formatDate_(date, pattern) {
   return Utilities.formatDate(date, getTimeZone_(), pattern);
 }
 
-/** A date as text, like 2027-01-09. */
+/** Turns a date into text like 2027-01-09. */
 function toDay_(date) {
   return formatDate_(date, "yyyy-MM-dd");
 }
 
-/** 15 minutes early for "1:00 PM" is "12:45 PM". Blank if either one is missing. */
+/** Figures out when to show up. 15 minutes early for "1:00 PM" is "12:45 PM". */
 function arrivalTime_(startTime, minutesEarly) {
   let tidy = startTime.toUpperCase().replace("AM", " AM").replace("PM", " PM"); // 1PM becomes 1 PM
   if (!tidy.includes(":")) tidy = tidy.replace(" ", ":00 "); // 1 PM becomes 1:00 PM
-  const time = new Date("January 1, 2000 " + tidy); // the day does not matter
+  const time = new Date("January 1, 2000 " + tidy); // the day doesn't matter, we only need the time
   if (startTime === "" || minutesEarly === "" || isNaN(time)) return "";
 
   time.setMinutes(time.getMinutes() - Number(minutesEarly));
   return Utilities.formatDate(time, Session.getScriptTimeZone(), "h:mm a");
 }
 
+/** Ignores capital letters, since people type their email in different ways. */
+function isSameEmail_(one, other) {
+  return one.toLowerCase() === other.toLowerCase();
+}
+
 /**
- * Trims what people type to 100 letters. Also removes symbols like = from the start,
- * because the spreadsheet would treat the text as a formula.
+ * Cleans up what people type. It cuts it off at 100 characters and removes symbols like =
+ * from the start, so nobody can sneak a formula into the sheet.
  */
 function cleanText_(text) {
   return String(text || "")
-    .trim()
-    .replace(/^[=+\-@']+/, "")
+    .replace(/^[\s=+\-@']+/, "")
     .trim()
     .slice(0, 100);
 }

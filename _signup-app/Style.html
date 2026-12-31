@@ -1,11 +1,11 @@
 <!--
-  HOW THE PAGE LOOKS: colors, fonts and spacing
+  HOW THE PAGE LOOKS: colors, fonts, and spacing
 
-  This is ordinary CSS. The name ends in .html because Apps Script does not allow .css files.
-  Change the three main colors in the Settings tab, not here.
+  This is regular CSS. The file ends in .html because Apps Script won't take .css files.
+  The three main colors come from the Settings tab in the sheet, so change them there.
 -->
 
-<!-- Raleigh Community Kickstand's heading font. Other groups can delete this line. -->
+<!-- HWT Artz, our heading font. If you're not Raleigh Community Kickstand, delete this line. -->
 <link rel="stylesheet" href="https://raleighcommunitykickstand.org/fonts/hwtartz.css" />
 
 <style>
@@ -14,18 +14,17 @@
     --heading-font: "HWTArtz", "Courier New", monospace;
     --text-font: "Courier New", monospace;
 
-    /* These three are replaced by the colors in the Settings tab */
+    /* The Settings tab overrides these three */
     --main-color: #1d2124;
     --accent-color: #f7f573;
     --background-color: #fefde7;
 
-    /* Required roles: red until they have enough people, then teal */
+    /* Required roles are red until enough people sign up, then teal */
     --needed: #ef4036;
     --needed-light: #fbd9d7;
     --covered: #148378;
     --covered-light: #d3ebe8;
 
-    --line-color: #c9c9c0;
     --error-color: #a01810;
   }
 
@@ -37,7 +36,7 @@
     margin: 0;
     background: var(--background-color);
     color: var(--main-color);
-    font: bold 16px/1.45 var(--text-font);
+    font: 16px/1.45 var(--text-font);
   }
   .wrap {
     max-width: 760px;
@@ -78,63 +77,94 @@
     font: normal clamp(24px, 7vw, 34px)/1.1 var(--heading-font);
   }
 
-  /* List of events at the top, shown when there is more than one */
-  nav {
-    padding-top: 12px;
+  /* The boxes you tap to open: "See or change your sign-ups" and each event */
+  main.wrap {
+    padding-top: 16px;
   }
-  nav a {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line-color);
-    color: var(--main-color);
+  section {
+    margin-bottom: 12px;
+    border: 2px solid var(--main-color);
+    border-radius: 8px;
   }
-  nav span:last-child {
-    flex: none;
+  #my-sign-ups {
+    margin-bottom: 28px; /* a little extra space before the events */
   }
-
-  /* An event */
-  .event {
-    padding: 28px 0 16px;
-  }
-  .event h2 {
+  h2 {
     margin: 0;
-    font: normal clamp(24px, 6vw, 32px)/1.15 var(--heading-font);
   }
-  .event h3 {
-    margin: 28px 0 10px;
+  h2 button {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 14px 48px 14px 14px;
+    background: none;
+    color: var(--main-color);
+    font: normal 22px/1.2 var(--heading-font);
+    text-align: left;
+  }
+  h2 button::after {
+    content: "+";
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    font: bold 26px/1 var(--text-font);
+  }
+  h2 button[aria-expanded="true"]::after {
+    content: "\2212"; /* a minus sign */
+  }
+  h2 span {
+    display: block;
+  }
+  h2 .small {
+    margin-top: 4px;
+    font: bold 16px/1.4 var(--text-font);
+  }
+  h2 .label {
+    display: inline-block;
+    margin: 8px 0 0;
+    font: bold 14px/1.45 var(--text-font);
+  }
+  .details {
+    padding: 0 14px 14px;
+  }
+  .details h3 {
+    margin: 24px 0 10px;
     font-size: 20px;
   }
-  .event .date {
-    margin: 6px 0;
-    font-size: 20px;
-  }
-  .event img {
+  .details img {
     display: block;
     width: 100%;
     margin-top: 12px;
     border-radius: 8px;
   }
 
-  /* A role */
-  .role {
-    margin-bottom: 10px;
+  /* A white box: one role, or one of your sign-ups */
+  .card {
+    margin-top: 10px;
     padding: 14px;
     border-radius: 8px;
     background: #fff;
   }
-  .role.required {
+  .card.required {
     background: var(--needed-light);
   }
-  .role.covered {
+  .card.covered {
     background: var(--covered-light);
   }
-  .role h4 {
+  .card h3,
+  .card h4 {
     margin: 0;
     font-size: 19px;
     line-height: 1.25;
   }
+  .card > p {
+    margin-top: 10px;
+  }
+  .card > button {
+    margin: 12px 8px 0 0;
+  }
+
+  /* Top of a role: name on the left, button on the right */
   .role-top {
     display: flex;
     justify-content: space-between;
@@ -146,6 +176,7 @@
     width: 108px;
     text-align: center;
     font-size: 14px;
+    font-weight: bold;
   }
   .role-button button {
     width: 100%;
@@ -153,7 +184,7 @@
     margin-bottom: 4px;
   }
 
-  /* The small label above a role name */
+  /* The small colored label, like "5 needed" */
   .label {
     display: inline-block;
     margin-bottom: 6px;
@@ -161,17 +192,18 @@
     border-radius: 4px;
     background: var(--accent-color);
     font-size: 14px;
+    font-weight: bold;
   }
-  .required .label {
+  .label.required {
     background: var(--needed);
     color: #000;
   }
-  .covered .label {
+  .label.covered {
     background: var(--covered);
     color: #fff;
   }
 
-  /* Names of people signed up */
+  /* Names of who's signed up */
   .people {
     display: flex;
     flex-wrap: wrap;
@@ -185,18 +217,11 @@
     border: 1px solid var(--covered);
     border-radius: 4px;
     background: #fff;
+    font-weight: bold;
     overflow-wrap: anywhere;
   }
-  .people button {
-    min-height: 36px;
-    padding: 0 0 0 10px;
-    background: none;
-    color: var(--main-color);
-    font-size: 14px;
-    text-decoration: underline;
-  }
 
-  /* Buttons and the sign-up form */
+  /* Buttons and forms */
   button {
     min-height: 44px;
     padding: 0 14px;
@@ -211,6 +236,11 @@
     opacity: 0.6;
     cursor: default;
   }
+  button.quiet {
+    background: none;
+    color: var(--main-color);
+    text-decoration: underline;
+  }
   form {
     margin-top: 12px;
   }
@@ -220,6 +250,7 @@
   label {
     display: block;
     margin-bottom: 6px;
+    font-weight: bold;
   }
   input {
     display: block;
@@ -236,7 +267,22 @@
   .hint {
     font-size: 14px;
   }
-  .error {
+  .help {
+    margin-top: 14px;
+  }
+
+  /* Messages after you tap a button: teal if it worked, red if something went wrong */
+  .message {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 2px solid var(--covered);
+    border-radius: 6px;
+    background: #fff;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+  .message.error {
+    border-color: var(--error-color);
     color: var(--error-color);
   }
 
