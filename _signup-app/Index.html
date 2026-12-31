@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  THE BARE PAGE
+
+  This holds the parts that never change. The two "include" lines bring in the other files:
+  Style.html is how it looks, and Script.html fills in the events.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Links open in a new tab -->
+    <base target="_blank" />
+    <?!= include_("Style") ?>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <img id="logo" alt="" hidden />
+        <div>
+          <h1 id="title">Volunteer sign-up</h1>
+          <p id="welcome"></p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Script.html replaces this with the events -->
+    <main class="wrap" id="list">
+      <p class="notice">Loading events...</p>
+    </main>
+
+    <footer class="wrap" id="footer"></footer>
+
+    <?!= include_("Script") ?>
+  </body>
+</html>

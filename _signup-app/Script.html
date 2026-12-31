@@ -1,0 +1,361 @@
+<!--
+  WHAT THE PAGE SHOWS AND DOES
+
+  This is ordinary JavaScript. The name ends in .html because Apps Script does not allow .js files.
+  It gets the events from Code.gs, shows them, and sends sign-ups back.
+
+  To change what people read, find showEvent(), showRole() or showForm().
+-->
+
+<script>
+  // ---------- What the page knows ----------
+
+  let settings = {}; // from the Settings tab
+  let events = []; // from the Events tab, with the people signed up for each role
+  let openForm = ""; // which role has its form open, or '' for none
+  let errorMessage = ""; // shown to the person when something goes wrong
+  let isSaving = false; // true while waiting for the spreadsheet
+
+  // Remembered on this phone or computer only
+  let mySignUps = loadFromDevice("signups", []); // so people can cancel their own
+  let myDetails = loadFromDevice("me", { name: "", email: "" }); // so they only type it once
+
+  // ---------- Start: get the events ----------
+
+  // google.script.run is how a page calls a function in Code.gs.
+  google.script.run
+    .withSuccessHandler(start)
+    .withFailureHandler(function () {
+      showNotice("The list did not load. Please refresh the page.");
+    })
+    .getPageData();
+
+  function start(page) {
+    settings = page.settings;
+    events = page.events;
+    showTopAndFooter();
+    showList();
+  }
+
+  // ---------- Things people click ----------
+  // Each one gets the position of the event and the role in the lists above. The first is 0.
+
+  function toggleForm(eventNumber, roleNumber) {
+    const id = roleId(events[eventNumber], events[eventNumber].roles[roleNumber]);
+    openForm = openForm === id ? "" : id;
+    errorMessage = "";
+    showList();
+
+    const nameBox = document.getElementById("name");
+    if (nameBox) nameBox.focus();
+  }
+
+  function submitForm(eventNumber, roleNumber) {
+    const event = events[eventNumber];
+    const role = event.roles[roleNumber];
+    const emailBox = document.getElementById("email"); // missing when Settings has email Off
+
+    myDetails.name = document.getElementById("name").value.trim();
+    myDetails.email = emailBox ? emailBox.value.trim() : "";
+
+    errorMessage = checkForTypo(myDetails.email);
+    if (errorMessage !== "") {
+      showList();
+      return;
+    }
+
+    showSaving();
+    google.script.run
+      .withSuccessHandler(function (result) {
+        if (result.saved) {
+          mySignUps.push(roleId(event, role) + "|" + result.saved);
+          openForm = "";
+          saveToDevice("signups", mySignUps);
+          saveToDevice("me", myDetails);
+        }
+        finishSaving(result);
+      })
+      .withFailureHandler(saveFailed)
+      .signUp(event.day, event.name, role.name, myDetails.name, myDetails.email);
+  }
+
+  function cancel(eventNumber, roleNumber, personNumber) {
+    const event = events[eventNumber];
+    const role = event.roles[roleNumber];
+    const name = role.people[personNumber];
+
+    showSaving();
+    google.script.run
+      .withSuccessHandler(function (result) {
+        const cancelled = roleId(event, role) + "|" + name;
+        mySignUps = mySignUps.filter(function (saved) {
+          return saved !== cancelled;
+        });
+        saveToDevice("signups", mySignUps);
+        finishSaving(result);
+      })
+      .withFailureHandler(saveFailed)
+      .cancelSignUp(event.day, event.name, role.name, name);
+  }
+
+  function showSaving() {
+    isSaving = true;
+    showList();
+  }
+
+  function finishSaving(result) {
+    isSaving = false;
+    errorMessage = result.error || "";
+    if (result.page) events = result.page.events;
+    showList();
+  }
+
+  function saveFailed() {
+    finishSaving({ error: "That did not save. Please try again." });
+  }
+
+  // ---------- Drawing the page ----------
+  // These functions return HTML as text. Anything typed into the spreadsheet or the form
+  // goes through safe(), so it always shows as words and can never act as code.
+
+  function showTopAndFooter() {
+    document.getElementById("title").textContent = settings["page title"] || "Volunteer sign-up";
+    document.getElementById("welcome").textContent = settings["welcome message"] || "";
+
+    const logo = document.getElementById("logo");
+    if (settings["logo link"]) {
+      logo.src = settings["logo link"];
+      logo.alt = settings["group name"] || "";
+      logo.hidden = false;
+    }
+
+    if (settings["contact email"]) {
+      const email = safe(settings["contact email"]);
+      document.getElementById("footer").innerHTML =
+        `Questions, or need to cancel from another device? Email <a href="mailto:${email}">${email}</a>.`;
+    }
+
+    useColor("--main-color", settings["main color"]);
+    useColor("--accent-color", settings["accent color"]);
+    useColor("--background-color", settings["background color"]);
+  }
+
+  function useColor(name, color) {
+    const isRealColor = color && CSS.supports("color", color); // a typo keeps the color in Style.html
+    if (isRealColor) document.documentElement.style.setProperty(name, color);
+  }
+
+  function showNotice(message) {
+    document.getElementById("list").innerHTML = `<p class="notice">${safe(message)}</p>`;
+  }
+
+  /** Draws every event again. Runs after anything changes. */
+  function showList() {
+    if (events.length === 0) {
+      showNotice("No events are posted right now. Check back soon.");
+      return;
+    }
+
+    let html = "";
+    if (events.length > 1) html += showMenu();
+    if (errorMessage && !openForm) html += `<p class="notice error" role="alert">${safe(errorMessage)}</p>`;
+    for (let e = 0; e < events.length; e++) {
+      html += showEvent(e);
+    }
+    document.getElementById("list").innerHTML = html;
+  }
+
+  function showMenu() {
+    let links = "";
+    for (let e = 0; e < events.length; e++) {
+      let needed = 0;
+      for (const role of events[e].roles) needed += peopleNeeded(role);
+
+      links += `
+      <a href="#" onclick="goToEvent(${e}); return false">
+        <span>${safe(events[e].date)}, ${safe(events[e].name)}</span>
+        <span>${needed > 0 ? needed + " needed" : "Covered"}</span>
+      </a>`;
+    }
+    return `<nav aria-label="Events">${links}</nav>`;
+  }
+
+  function goToEvent(eventNumber) {
+    document.getElementById("event-" + eventNumber).scrollIntoView();
+  }
+
+  function showEvent(eventNumber) {
+    const event = events[eventNumber];
+
+    let when = event.date;
+    if (event.startTime) when += ", " + event.startTime;
+    if (event.endTime) when += " to " + event.endTime;
+
+    // onerror leaves the picture out if its link does not work.
+    let html = `
+    <h2>${safe(event.name)}</h2>
+    <p class="date">${safe(when)}</p>
+    ${event.description ? `<p>${safe(event.description)}</p>` : ""}
+    ${event.location ? `<p><a href="${mapLink(event.location)}">${safe(event.location)}</a></p>` : ""}
+    ${event.image ? `<a href="${safe(event.image)}"><img src="${safe(event.image)}" alt="Map or photo for ${safe(event.name)}. Opens full size." onerror="this.remove()"></a>` : ""}`;
+
+    // Roles are grouped under the headings in the "When" column, like "During the event".
+    const sections = [];
+    for (const role of event.roles) {
+      if (!sections.includes(role.section)) sections.push(role.section);
+    }
+    for (const section of sections) {
+      if (section) html += `<h3>${safe(section)}</h3>`;
+      for (let r = 0; r < event.roles.length; r++) {
+        if (event.roles[r].section === section) html += showRole(eventNumber, r);
+      }
+    }
+
+    return `<section class="event" id="event-${eventNumber}">${html}</section>`;
+  }
+
+  function showRole(eventNumber, roleNumber) {
+    const event = events[eventNumber];
+    const role = event.roles[roleNumber];
+    const count = role.people.length;
+    const needed = peopleNeeded(role);
+    const isFull = role.hasMaximum && count >= role.maximum;
+    const isOpen = openForm === roleId(event, role) && !isFull;
+
+    // The colored label, and the box color for required roles
+    let label = "";
+    let boxColor = "";
+    if (role.isRequired && needed > 0) {
+      label = "Required to run";
+      boxColor = "required";
+    } else if (role.isRequired) {
+      label = "Covered";
+      boxColor = "covered";
+    } else if (needed > 0) {
+      label = "Need " + needed + " more";
+    }
+
+    // The words under the button
+    let spots = "No limit";
+    if (role.hasMaximum) {
+      spots = role.maximum - count + " of " + role.maximum + " open";
+    } else if (count > 0) {
+      spots = count + " signed up";
+    }
+
+    let button = "Full";
+    if (!isFull) {
+      button = `
+      <button type="button" onclick="toggleForm(${eventNumber}, ${roleNumber})" ${isSaving ? "disabled" : ""}
+        aria-label="${isOpen ? "Close" : "Sign up"}: ${safe(role.name)}">${isOpen ? "Close" : "Sign up"}</button>
+      ${spots}`;
+    }
+
+    return `
+    <div class="role ${boxColor}">
+      <div class="role-top">
+        <div>
+          ${label ? `<span class="label">${label}</span>` : ""}
+          <h4>${safe(role.name)}</h4>
+          ${role.arriveAt ? `<p>Arrive: ${safe(role.arriveAt)}</p>` : ""}
+        </div>
+        <div class="role-button">${button}</div>
+      </div>
+      ${role.description ? `<p>${safe(role.description)}</p>` : ""}
+      ${role.skills ? `<p>Skills and experience: ${safe(role.skills)}</p>` : ""}
+      ${showPeople(eventNumber, roleNumber)}
+      ${isOpen ? showForm(eventNumber, roleNumber) : ""}
+    </div>`;
+  }
+
+  function showPeople(eventNumber, roleNumber) {
+    const event = events[eventNumber];
+    const role = event.roles[roleNumber];
+    if (role.people.length === 0) return "";
+
+    let items = "";
+    for (let p = 0; p < role.people.length; p++) {
+      const name = role.people[p];
+      const isMine = mySignUps.includes(roleId(event, role) + "|" + name);
+      const cancelButton = `
+      <button type="button" onclick="cancel(${eventNumber}, ${roleNumber}, ${p})" ${isSaving ? "disabled" : ""}
+        aria-label="Cancel ${safe(name)}, ${safe(role.name)}">Cancel</button>`;
+      items += `<li>${safe(name)}${isMine ? cancelButton : ""}</li>`;
+    }
+    return `<ul class="people">${items}</ul>`;
+  }
+
+  function showForm(eventNumber, roleNumber) {
+    const askForEmail = settings["ask for email"].toLowerCase(); // off, optional or required
+    const disabled = isSaving ? "disabled" : "";
+
+    const emailBox = `
+    <label for="email">${askForEmail === "required" ? "Email" : "Email (optional)"}</label>
+    <input id="email" type="email" autocomplete="email" maxlength="100" value="${safe(myDetails.email)}" ${disabled}>
+    <p class="hint">Only the organizers see this, so they can reach you if plans change.</p>`;
+
+    return `
+    <form onsubmit="submitForm(${eventNumber}, ${roleNumber}); return false" novalidate>
+      <label for="name">First name and last initial</label>
+      <input id="name" autocomplete="name" maxlength="60" value="${safe(myDetails.name)}" ${disabled}>
+      ${askForEmail === "off" ? "" : emailBox}
+      ${errorMessage ? `<p class="error" role="alert">${safe(errorMessage)}</p>` : ""}
+      <button ${disabled}>${isSaving ? "Saving..." : "Save"}</button>
+    </form>`;
+  }
+
+  // ---------- Small helpers ----------
+
+  /** How many more people a role needs to reach its minimum. */
+  function peopleNeeded(role) {
+    return Math.max(0, role.minimum - role.people.length);
+  }
+
+  /** One piece of text that tells this role apart from every other role on every date. */
+  function roleId(event, role) {
+    return event.day + "|" + event.name + "|" + role.name;
+  }
+
+  function mapLink(location) {
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(location);
+  }
+
+  /** Makes text safe to put inside HTML. */
+  function safe(text) {
+    return String(text || "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  /** Catches common misspelled email addresses. Add more to the list any time. */
+  function checkForTypo(email) {
+    const corrections = {
+      "gmial.com": "gmail.com",
+      "gmail.con": "gmail.com",
+      "yaho.com": "yahoo.com",
+      "hotmial.com": "hotmail.com",
+      "outlok.com": "outlook.com",
+      "iclod.com": "icloud.com",
+    };
+    const parts = email.toLowerCase().split("@");
+    const correct = corrections[parts[1]];
+    return correct ? "Did you mean " + parts[0] + "@" + correct + "?" : "";
+  }
+
+  // Some browsers block saving on the device. The page still works without it,
+  // but people have to retype their name and cannot cancel for themselves.
+  function loadFromDevice(key, valueIfMissing) {
+    try {
+      return JSON.parse(localStorage.getItem(key)) || valueIfMissing;
+    } catch (error) {
+      return valueIfMissing;
+    }
+  }
+  function saveToDevice(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {}
+  }
+</script>
