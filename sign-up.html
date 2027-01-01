@@ -1,20 +1,110 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<!-- Sends raleighcommunitykickstand.org/sign-up to the sign-up page.
-     If the sign-up link ever changes, replace it in BOTH places below. -->
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Volunteer Sign-Up | Raleigh Community Kickstand</title>
-  <meta http-equiv="refresh" content="0; url=https://script.google.com/macros/s/AKfycbzwHZIm48C5CGt9fp1-rkKA-CrbyK4uYLep8GnLJqjb_PwHAU0Js_Q6gn9YVz9jBvKaWA/exec">
+  <!-- raleighcommunitykickstand.org/sign-up
+     Shows the volunteer sign-up app (a Google Apps Script page, see _signup-app/README.md)
+     inside this page, so people stay on my site. The app has its own header, so there's no navbar here.
+     If the app's link ever changes, replace it in the <iframe> below. That's the only place. -->
 
-  <!-- link previews (Facebook, iMessage, Slack, etc.) -->
-  <meta property="og:title" content="Volunteer Sign-Up">
-  <meta property="og:description" content="Pick a role and add your name.">
-  <meta property="og:url" content="https://raleighcommunitykickstand.org/sign-up">
-  <meta property="og:image" content="https://raleighcommunitykickstand.org/media/share-card.png">
-</head>
-<body>
-  <p><a href="https://script.google.com/macros/s/AKfycbzwHZIm48C5CGt9fp1-rkKA-CrbyK4uYLep8GnLJqjb_PwHAU0Js_Q6gn9YVz9jBvKaWA/exec">Go to the volunteer sign-up page</a></p>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Volunteer Sign-Up | Raleigh Community Kickstand</title>
+    <meta
+      name="description"
+      content="Volunteer with Raleigh Community Kickstand. Pick an event, pick a role, and add your name."
+    />
+    <link rel="canonical" href="https://raleighcommunitykickstand.org/sign-up" />
+    <!-- link previews (Facebook, iMessage, Slack, etc.) -->
+    <meta property="og:site_name" content="Raleigh Community Kickstand" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Volunteer Sign-Up | Raleigh Community Kickstand" />
+    <meta property="og:description" content="Pick a role and add your name." />
+    <meta property="og:url" content="https://raleighcommunitykickstand.org/sign-up" />
+    <meta property="og:image" content="https://raleighcommunitykickstand.org/media/share-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Raleigh Community Kickstand logo with the words Fix. Teach. Give." />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- icon for browser -->
+    <link rel="icon" type="image/png" href="/media/icons/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="/media/icons/favicon.svg" />
+    <link rel="shortcut icon" href="/media/icons/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/media/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="RCK" />
+    <link rel="manifest" href="/media/icons/site.webmanifest" />
+
+    <!-- my styles -->
+    <link href="css/theme.css" rel="stylesheet" />
+
+    <style>
+      /* The page is exactly as tall as the screen, and the app scrolls inside it */
+      body {
+        margin: 0;
+        font: bold 1rem/1.5 var(--rck-font-body);
+        height: 100vh;
+        height: 100dvh; /* phones: the visible height, not counting the browser's address bar */
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Fills everything above the bottom line */
+      .sign-up-app {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        background: var(--rck-light-1); /* same as the app's background */
+      }
+
+      .sign-up-app iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+
+      /* Sits behind the app, so it only shows until the app loads */
+      .sign-up-loading {
+        margin: 0;
+        padding: 2rem 1rem;
+        text-align: center;
+      }
+
+      .sign-up-footer {
+        margin: 0;
+        padding: 0.4rem 1rem;
+        background: var(--rck-grey-dark);
+        color: var(--rck-white);
+        font-size: 0.8rem;
+        text-align: center;
+      }
+
+      .sign-up-footer a {
+        color: var(--rck-yellow);
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="sign-up-app">
+      <p class="sign-up-loading">Loading the sign-up page...</p>
+      <iframe
+        id="sign-up-frame"
+        title="Volunteer sign-up"
+        src="https://script.google.com/macros/s/AKfycbzwHZIm48C5CGt9fp1-rkKA-CrbyK4uYLep8GnLJqjb_PwHAU0Js_Q6gn9YVz9jBvKaWA/exec"
+      ></iframe>
+    </main>
+
+    <!-- The way back to my site, plus a backup for anyone whose browser won't show the app inside this page -->
+    <footer class="sign-up-footer">
+      <a href="index.html">Home page</a> | Not loading?
+      <a id="sign-up-link" target="_blank" rel="noopener noreferrer">Open it here</a>
+    </footer>
+
+    <script>
+      // Use the app's link from the iframe, so it only has to be changed in one place
+      document.getElementById("sign-up-link").href = document.getElementById("sign-up-frame").src;
+    </script>
+  </body>
 </html>

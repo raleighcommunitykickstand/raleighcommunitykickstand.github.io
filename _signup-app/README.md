@@ -40,7 +40,7 @@ An email isn't a password though. If you know someone's email, you could look up
 
 ## The link
 
-raleighcommunitykickstand.org/sign-up sends people to the page. That's `sign-up.html` in the main folder of this repo. If the page ever gets a new link, change it in that file. It's in there twice.
+Always share raleighcommunitykickstand.org/sign-up, not the script.google.com link. That's `sign-up.html` in the main folder of this repo, and it shows the app inside our own site. If the app ever gets a new link, change it in the `<iframe>` in that file. It's only in there once.
 
 ## Using it for your own group
 
